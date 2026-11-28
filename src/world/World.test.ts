@@ -1,6 +1,7 @@
 import type { Shape } from '../shapes/Shape'
 import { Vec3 } from '../math/Vec3'
 import { Box } from '../shapes/Box'
+import { Heightfield } from '../shapes/Heightfield'
 import { Sphere } from '../shapes/Sphere'
 import { Body } from '../objects/Body'
 import { World } from '../world/World'
@@ -73,6 +74,22 @@ describe('World', () => {
     expect(result.hasHit).toBe(true)
     expect(result.body).toEqual(body)
     expect(result.shape).toBe(body.shapes[0])
+  })
+
+  test.each([
+    { point: new Vec3(0.5, 0.25, 1.5), offset: new Vec3(0.125, 0, 0) },
+    { point: new Vec3(0.375, 0.875, -0.75), offset: new Vec3(0, 0, -0.25) },
+  ])('raycastClosest: hit a heightfield cell at height $point.z', ({ point, offset }) => {
+    const world = new World()
+    const heightfield = new Heightfield([
+      [0, -2],
+      [4, 0],
+    ])
+    world.addBody(new Body({ shape: heightfield }))
+
+    const result = new RaycastResult()
+    expect(world.raycastClosest(point.vsub(offset), point.vadd(offset), {}, result)).toBe(true)
+    expect(result.hitPointWorld.almostEquals(point)).toBe(true)
   })
 
   test('raycastClosest: order', () => {

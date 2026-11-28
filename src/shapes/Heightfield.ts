@@ -288,9 +288,13 @@ export class Heightfield extends Shape {
   getAabbAtIndex(xi: number, yi: number, { lowerBound, upperBound }: AABB): void {
     const data = this.data
     const elementSize = this.elementSize
+    const height00 = data[xi][yi]
+    const height01 = data[xi][yi + 1]
+    const height10 = data[xi + 1][yi]
+    const height11 = data[xi + 1][yi + 1]
 
-    lowerBound.set(xi * elementSize, yi * elementSize, data[xi][yi])
-    upperBound.set((xi + 1) * elementSize, (yi + 1) * elementSize, data[xi + 1][yi + 1])
+    lowerBound.set(xi * elementSize, yi * elementSize, Math.min(height00, height01, height10, height11))
+    upperBound.set((xi + 1) * elementSize, (yi + 1) * elementSize, Math.max(height00, height01, height10, height11))
   }
 
   /**
