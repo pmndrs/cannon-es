@@ -289,8 +289,13 @@ export class Heightfield extends Shape {
     const data = this.data
     const elementSize = this.elementSize
 
-    lowerBound.set(xi * elementSize, yi * elementSize, data[xi][yi])
-    upperBound.set((xi + 1) * elementSize, (yi + 1) * elementSize, data[xi + 1][yi + 1])
+    const h00 = data[xi][yi]
+    const h10 = data[xi + 1][yi]
+    const h01 = data[xi][yi + 1]
+    const h11 = data[xi + 1][yi + 1]
+
+    lowerBound.set(xi * elementSize, yi * elementSize, Math.min(h00, h10, h01, h11))
+    upperBound.set((xi + 1) * elementSize, (yi + 1) * elementSize, Math.max(h00, h10, h01, h11))
   }
 
   /**
