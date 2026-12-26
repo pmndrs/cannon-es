@@ -439,13 +439,9 @@ export class ConvexPolyhedron extends Shape {
     result: ConvexPolyhedronContactPoint[]
   ): void {
     const faceANormalWS = new Vec3()
-    const edge0 = new Vec3()
-    const WorldEdge0 = new Vec3()
-    const worldPlaneAnormal1 = new Vec3()
-    const planeNormalWS1 = new Vec3()
-    const worldA1 = new Vec3()
-    const localPlaneNormal = new Vec3()
-    const planeNormalWS = new Vec3()
+    const edge = new Vec3()
+    const sideNormal = new Vec3()
+    const worldVertex = new Vec3()
     const hullA = this
     const worldVertsB2: Vec3[] = []
     const pVtxIn = worldVertsB1
@@ -456,8 +452,7 @@ export class ConvexPolyhedron extends Shape {
 
     // Find the face with normal closest to the separating axis
     for (let face = 0; face < hullA.faces.length; face++) {
-      faceANormalWS.copy(hullA.faceNormals[face])
-      quatA.vmult(faceANormalWS, faceANormalWS)
+      quatA.vmult(hullA.faceNormals[face], faceANormalWS)
       const d = faceANormalWS.dot(separatingNormal)
       if (d < dmin) {
         dmin = d
@@ -468,52 +463,23 @@ export class ConvexPolyhedron extends Shape {
       return
     }
 
-    // Get the face and construct connected faces
-    const polyA = hullA.faces[closestFaceA] as number[] & { connectedFaces: number[] }
-    polyA.connectedFaces = []
-    for (let i = 0; i < hullA.faces.length; i++) {
-      for (let j = 0; j < hullA.faces[i].length; j++) {
-        if (
-          /* Sharing a vertex*/
-          polyA.indexOf(hullA.faces[i][j]) !== -1 &&
-          /* Not the one we are looking for connections from */
-          i !== closestFaceA &&
-          /* Not already added */
-          polyA.connectedFaces.indexOf(i) === -1
-        ) {
-          polyA.connectedFaces.push(i)
-        }
-      }
-    }
-
-    // Clip the polygon to the back of the planes of all faces of hull A,
-    // that are adjacent to the witness face
+    // Clip against the side plane through each edge, perpendicular to the witness face.
+    const polyA = hullA.faces[closestFaceA]
+    const faceNormal = hullA.faceNormals[closestFaceA]
     const numVerticesA = polyA.length
     for (let i = 0; i < numVerticesA; i++) {
       const a = hullA.vertices[polyA[i]]
       const b = hullA.vertices[polyA[(i + 1) % numVerticesA]]
-      a.vsub(b, edge0)
-      WorldEdge0.copy(edge0)
-      quatA.vmult(WorldEdge0, WorldEdge0)
-      posA.vadd(WorldEdge0, WorldEdge0)
-      worldPlaneAnormal1.copy(this.faceNormals[closestFaceA])
-      quatA.vmult(worldPlaneAnormal1, worldPlaneAnormal1)
-      posA.vadd(worldPlaneAnormal1, worldPlaneAnormal1)
-      WorldEdge0.cross(worldPlaneAnormal1, planeNormalWS1)
-      planeNormalWS1.negate(planeNormalWS1)
-      worldA1.copy(a)
-      quatA.vmult(worldA1, worldA1)
-      posA.vadd(worldA1, worldA1)
+      b.vsub(a, edge)
+      // A cylinder with a zero-radius base repeats its apex on each side face.
+      if (edge.isZero()) {
+        continue
+      }
 
-      const otherFace = polyA.connectedFaces[i]
-      localPlaneNormal.copy(this.faceNormals[otherFace])
-      const localPlaneEq = this.getPlaneConstantOfFace(otherFace)
-      planeNormalWS.copy(localPlaneNormal)
-      quatA.vmult(planeNormalWS, planeNormalWS)
-      const planeEqWS = localPlaneEq - planeNormalWS.dot(posA)
-
-      // Clip face against our constructed plane
-      this.clipFaceAgainstPlane(pVtxIn, pVtxOut, planeNormalWS, planeEqWS)
+      edge.cross(faceNormal, sideNormal)
+      quatA.vmult(sideNormal, sideNormal)
+      Transform.pointToWorldFrame(posA, quatA, a, worldVertex)
+      this.clipFaceAgainstPlane(pVtxIn, pVtxOut, sideNormal, -sideNormal.dot(worldVertex))
 
       // Throw away all clipped points, but save the remaining until next clip
       while (pVtxIn.length) {
@@ -525,15 +491,10 @@ export class ConvexPolyhedron extends Shape {
     }
 
     // only keep contact points that are behind the witness face
-    localPlaneNormal.copy(this.faceNormals[closestFaceA])
-
-    const localPlaneEq = this.getPlaneConstantOfFace(closestFaceA)
-    planeNormalWS.copy(localPlaneNormal)
-    quatA.vmult(planeNormalWS, planeNormalWS)
-
-    const planeEqWS = localPlaneEq - planeNormalWS.dot(posA)
+    quatA.vmult(faceNormal, faceANormalWS)
+    const planeEqWS = this.getPlaneConstantOfFace(closestFaceA) - faceANormalWS.dot(posA)
     for (let i = 0; i < pVtxIn.length; i++) {
-      let depth = planeNormalWS.dot(pVtxIn[i]) + planeEqWS // ???
+      let depth = faceANormalWS.dot(pVtxIn[i]) + planeEqWS
 
       if (depth <= minDist) {
         console.log(`clamped: depth=${depth} to minDist=${minDist}`)
@@ -545,7 +506,7 @@ export class ConvexPolyhedron extends Shape {
         if (depth <= 1e-6) {
           const p = {
             point,
-            normal: planeNormalWS,
+            normal: faceANormalWS,
             depth,
           }
           result.push(p)
