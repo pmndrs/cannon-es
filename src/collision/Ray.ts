@@ -445,38 +445,30 @@ export class Ray {
     const intersectionPoint = Ray_intersectSphere_intersectionPoint
     const normal = Ray_intersectSphere_normal
 
-    if (delta < 0) {
-      // No intersection
+    if (a === 0 || delta < 0) {
       return
-    } else if (delta === 0) {
-      // single intersection point
-      from.lerp(to, delta, intersectionPoint)
+    }
 
+    const sqrtDelta = Math.sqrt(delta)
+    const d1 = (-b - sqrtDelta) / (2 * a)
+    if (d1 >= 0 && d1 <= 1) {
+      from.lerp(to, d1, intersectionPoint)
       intersectionPoint.vsub(position, normal)
       normal.normalize()
-
       this.reportIntersection(normal, intersectionPoint, reportedShape, body, -1)
-    } else {
-      const d1 = (-b - Math.sqrt(delta)) / (2 * a)
-      const d2 = (-b + Math.sqrt(delta)) / (2 * a)
+    }
 
-      if (d1 >= 0 && d1 <= 1) {
-        from.lerp(to, d1, intersectionPoint)
-        intersectionPoint.vsub(position, normal)
-        normal.normalize()
-        this.reportIntersection(normal, intersectionPoint, reportedShape, body, -1)
-      }
+    // A tangent has only one intersection.
+    if (delta === 0 || this.result.shouldStop) {
+      return
+    }
 
-      if (this.result.shouldStop) {
-        return
-      }
-
-      if (d2 >= 0 && d2 <= 1) {
-        from.lerp(to, d2, intersectionPoint)
-        intersectionPoint.vsub(position, normal)
-        normal.normalize()
-        this.reportIntersection(normal, intersectionPoint, reportedShape, body, -1)
-      }
+    const d2 = (-b + sqrtDelta) / (2 * a)
+    if (d2 >= 0 && d2 <= 1) {
+      from.lerp(to, d2, intersectionPoint)
+      intersectionPoint.vsub(position, normal)
+      normal.normalize()
+      this.reportIntersection(normal, intersectionPoint, reportedShape, body, -1)
     }
   }
 

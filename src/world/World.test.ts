@@ -122,6 +122,37 @@ describe('World', () => {
     expect(returnVal).toBe(true)
   })
 
+  test('raycastAll: report a sphere tangent once at the point of contact', () => {
+    const world = new World()
+    world.addBody(new Body({ shape: new Sphere(1) }))
+
+    let hits = 0
+    world.raycastAll(new Vec3(-2, 1, 0), new Vec3(6, 1, 0), {}, (result) => {
+      hits++
+      expect(result.hitPointWorld).toEqual(new Vec3(0, 1, 0))
+      expect(result.hitNormalWorld).toEqual(new Vec3(0, 1, 0))
+      expect(result.distance).toBe(2)
+    })
+    expect(hits).toBe(1)
+  })
+
+  test('raycastClosest: ignore a sphere tangent outside the segment', () => {
+    const world = new World()
+    world.addBody(new Body({ shape: new Sphere(1) }))
+    const result = new RaycastResult()
+
+    expect(world.raycastClosest(new Vec3(-2, 1, 0), new Vec3(-0.5, 1, 0), {}, result)).toBe(false)
+    expect(world.raycastClosest(new Vec3(0.5, 1, 0), new Vec3(2, 1, 0), {}, result)).toBe(false)
+  })
+
+  test('raycastAny: a zero-length ray inside a sphere does not cross its surface', () => {
+    const world = new World()
+    world.addBody(new Body({ shape: new Sphere(1) }))
+    const point = new Vec3(0.5, 0, 0)
+
+    expect(world.raycastAny(point, point, {}, new RaycastResult())).toBe(false)
+  })
+
   test('raycastAll: two spheres', () => {
     const world = new World()
     const body = new Body({ shape: new Sphere(1) })
